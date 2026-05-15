@@ -1,189 +1,331 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Patient Dashboard</title>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-
-<style>
-body {
-    background:#0f172a;
-    color:white;
-    font-family:Inter;
-    margin:0;
-}
-
-.header {
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:15px 20px;
-    background:#020617;
-}
-
-.logout {
-    background:#ef4444;
-    border:none;
-    padding:8px 12px;
-    border-radius:6px;
-    color:white;
-    cursor:pointer;
-}
-
-.container {
-    padding:20px;
-}
-
-.card {
-    background:#1e293b;
-    padding:15px;
-    border-radius:10px;
-    margin:10px 0;
-}
-
-.chart-row {
-    display:flex;
-    gap:20px;
-}
-
-.map-card {
-    height:300px;
-}
-
-#map {
-    height:100%;
-    border-radius:10px;
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardioSentinel | Patient Dashboard</title>
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Load Three.js for stunning 3D heartbeat -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
-
 <body>
 
-<!-- 🔥 HEADER -->
-<div class="header">
-    <h2>🩺 Patient Dashboard</h2>
-    <button class="logout" onclick="logout()">Logout</button>
+<!-- 3D Background Container (Optimized for side-view behind UI) -->
+<div class="spline-container">
+    <canvas id="canvas-3d"></canvas>
+    <!-- <iframe src="https://my.spline.design/your-scene"></iframe> -->
 </div>
 
-<div class="container">
-
-<div class="card">
-    ❤️ Heart Rate: <span id="hr">--</span>
-</div>
-
-<div class="card">
-    🫁 SpO2: <span id="spo2">--</span>
-</div>
-
-<div class="card">
-    📉 G-Force: <span id="g">--</span>
-</div>
-
-<!-- 🔥 CHARTS -->
-<div class="chart-row">
-
-    <div class="card">
-        <h3>❤️ Heart Rate</h3>
-        <canvas id="hrChart"></canvas>
+<div class="app-container">
+    
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <span class="text-gradient">Cardio</span>Sentinel
+        </div>
+        <div class="sidebar-nav">
+            <a href="/patient" class="nav-item active">📊 Patient UI</a>
+        </div>
+        <div class="sidebar-footer">
+            <button class="logout-btn" onclick="window.location.href='/logout'">Logout</button>
+        </div>
     </div>
 
-    <div class="card">
-        <h3>🫁 SpO2</h3>
-        <canvas id="spo2Chart"></canvas>
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="topbar">
+            <div class="topbar-title">Patient Core Monitoring</div>
+            <div class="topbar-user">
+                <div class="user-avatar">P</div>
+                <span>Patient Vitals</span>
+            </div>
+        </div>
+
+        <div class="dashboard-content">
+            
+            <!-- Live Stats -->
+            <div class="stats-grid">
+                <div class="stat-card stat-hr">
+                    <div class="stat-title">Heart Rate</div>
+                    <div class="stat-value"><span id="val_hr">--</span> <span class="stat-unit">BPM</span></div>
+                </div>
+                <div class="stat-card stat-spo2">
+                    <div class="stat-title">Blood Oxygen (SpO2)</div>
+                    <div class="stat-value"><span id="val_spo2">--</span> <span class="stat-unit">%</span></div>
+                </div>
+                <div class="stat-card stat-gforce">
+                    <div class="stat-title">Motion Impact (G-Force)</div>
+                    <div class="stat-value"><span id="val_gforce">--</span> <span class="stat-unit">g</span></div>
+                </div>
+                <div class="stat-card stat-predict">
+                    <div class="stat-title">AI Assessment Status</div>
+                    <div id="val_predict" class="prediction-badge pred-normal">--</div>
+                </div>
+            </div>
+
+            <!-- Charts & Map -->
+            <div class="bottom-grid">
+                <div class="charts-container">
+                    <div class="chart-card">
+                        <div class="chart-header">❤️ Heart Rate Timeline</div>
+                        <div class="chart-wrapper">
+                            <canvas id="hrChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-header">🫁 SpO2 Timeline</div>
+                        <div class="chart-wrapper">
+                            <canvas id="spo2Chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="map-card">
+                    <h3>🗺️ Live Tracker</h3>
+                    <div id="map"></div>
+                </div>
+            </div>
+
+        </div>
     </div>
-
-</div>
-
-<!-- 🔥 MAP -->
-<div class="card map-card">
-    <h3>🗺️ Live Location</h3>
-    <div id="map"></div>
-</div>
-
 </div>
 
 <script>
-let labels = [];
-let hrData = [];
-let spo2Data = [];
+// ---------- THREE.JS BACKGROUND SCENE ---------- //
+(function init3DBackground() {
+    const canvas = document.getElementById('canvas-3d');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2('#0f172a', 0.015);
 
-/* Charts */
-const hrChart = new Chart(document.getElementById("hrChart"), {
-    type:'line',
-    data:{
-        labels:labels,
-        datasets:[{
-            label:'Heart Rate',
-            data:hrData,
-            borderColor:'#ef4444',
-            tension:0.4
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0, 50);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    // Responsive to container size instead of full window (since container is 60vw right)
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const heartGroup = new THREE.Group();
+    scene.add(heartGroup);
+
+    function getHeartVector(t) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        const z = 2 * Math.sin(t); 
+        return new THREE.Vector3(x, y, z);
+    }
+
+    const particleCount = 2000;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const colorRed = new THREE.Color('#3b82f6'); // Base blue
+    const colorBlue = new THREE.Color('#ef4444'); // Pulse red
+
+    for (let i = 0; i < particleCount; i++) {
+        const t = Math.random() * Math.PI * 2;
+        const scale = Math.random() * 0.8 + 0.2;
+        const baseVec = getHeartVector(t).multiplyScalar(scale);
+        
+        positions[i * 3] = baseVec.x + (Math.random() - 0.5) * 3;
+        positions[i * 3 + 1] = baseVec.y + (Math.random() - 0.5) * 3;
+        positions[i * 3 + 2] = baseVec.z + (Math.random() - 0.5) * 6;
+
+        const mixedColor = colorRed.clone().lerp(colorBlue, Math.random() * 0.5);
+        colors[i * 3] = mixedColor.r;
+        colors[i * 3 + 1] = mixedColor.g;
+        colors[i * 3 + 2] = mixedColor.b;
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+        size: 0.8,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    });
+
+    const particles = new THREE.Points(geometry, material);
+    heartGroup.add(particles);
+    
+    // Position to float in the center of the right-side container
+    heartGroup.position.x = 0;
+    heartGroup.position.y = 5;
+
+    window.addEventListener('resize', () => {
+        camera.aspect = canvas.clientWidth / canvas.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    });
+
+    let clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const time = clock.getElapsedTime();
+
+        heartGroup.position.y = 5 + Math.sin(time * 2) * 2; // slow hover
+        heartGroup.rotation.y = Math.sin(time * 0.5) * 0.5; // slow twist
+
+        // Heartbeat pulse calculation
+        const beat = Math.abs(Math.sin(time * 3));
+        const doubleBeat = Math.max(0, Math.sin(time * 4)) * 0.1;
+        const scale = 1 + doubleBeat + (beat * 0.05);
+        heartGroup.scale.set(scale, scale, scale);
+
+        renderer.render(scene, camera);
+    }
+    animate();
+})();
+
+// ---------- GRAPHS SETUP ---------- //
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = 'Inter';
+
+let maxDataPoints = 30;
+let labels = Array(maxDataPoints).fill('');
+let hrData = Array(maxDataPoints).fill(null);
+let spo2Data = Array(maxDataPoints).fill(null);
+
+const hrCtx = document.getElementById('hrChart').getContext('2d');
+const hrGradient = hrCtx.createLinearGradient(0, 0, 0, 250);
+hrGradient.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
+hrGradient.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+
+const hrChart = new Chart(hrCtx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [{
+            label: 'Heart Rate',
+            data: hrData,
+            borderColor: '#ef4444',
+            backgroundColor: hrGradient,
+            borderWidth: 2,
+            tension: 0.4,
+            fill: true,
+            pointRadius: 0
         }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { min: 40, max: 150, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { display: false }, ticks: { display: false } }
+        },
+        plugins: { legend: { display: false } }
     }
 });
 
-const spo2Chart = new Chart(document.getElementById("spo2Chart"), {
-    type:'line',
-    data:{
-        labels:labels,
-        datasets:[{
-            label:'SpO2',
-            data:spo2Data,
-            borderColor:'#3b82f6',
-            tension:0.4
+const spo2Ctx = document.getElementById('spo2Chart').getContext('2d');
+const spo2Gradient = spo2Ctx.createLinearGradient(0, 0, 0, 250);
+spo2Gradient.addColorStop(0, 'rgba(59, 130, 246, 0.4)');
+spo2Gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+const spo2Chart = new Chart(spo2Ctx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [{
+            label: 'SpO2',
+            data: spo2Data,
+            borderColor: '#3b82f6',
+            backgroundColor: spo2Gradient,
+            borderWidth: 2,
+            tension: 0.4,
+            fill: true,
+            pointRadius: 0
         }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { min: 80, max: 100, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { display: false }, ticks: { display: false } }
+        },
+        plugins: { legend: { display: false } }
     }
 });
 
-/* 🔥 MAP SETUP */
-let map = L.map('map').setView([20,77],5);
-
+// ---------- MAP SETUP ---------- //
+let map = L.map('map').setView([20, 77], 5);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 18
+    maxZoom: 18,
+    attribution: 'Tiles &copy; Esri'
 }).addTo(map);
 
-let marker = L.marker([20,77]).addTo(map);
+let customIcon = L.divIcon({
+    className: 'custom-div-icon',
+    html: "<div style='background-color:#3b82f6; width:16px; height:16px; border-radius:50%; border:3px solid white; box-shadow: 0 0 10px #3b82f6;'></div>",
+    iconSize: [16, 16],
+    iconAnchor: [8, 8]
+});
+let marker = L.marker([20,77], {icon: customIcon}).addTo(map);
+let firstFix = true;
 
-/* 🔄 DATA FETCH */
-async function fetchData(){
-    let res = await fetch('/latest');
-    let d = await res.json();
+// ---------- DATA FETCHING ---------- //
+async function fetchData() {
+    try {
+        let res = await fetch('/latest');
+        if (!res.ok) return;
+        let d = await res.json();
 
-    document.getElementById("hr").innerText = d.heart_rate;
-    document.getElementById("spo2").innerText = d.spo2;
-    document.getElementById("g").innerText = d.g_force;
+        // Update DOM
+        document.getElementById('val_hr').innerText = d.heart_rate !== null ? d.heart_rate : '--';
+        document.getElementById('val_spo2').innerText = d.spo2 !== null ? d.spo2 : '--';
+        document.getElementById('val_gforce').innerText = d.g_force !== null ? d.g_force : '--';
+        
+        let predBadge = document.getElementById('val_predict');
+        if(d.prediction && d.prediction.toLowerCase() === 'risk') {
+            predBadge.innerText = '⚠️ Risk Detected';
+            predBadge.className = 'prediction-badge pred-risk';
+        } else {
+            predBadge.innerText = '✅ Normal Verification';
+            predBadge.className = 'prediction-badge pred-normal';
+        }
 
-    let time = new Date().toLocaleTimeString();
+        // Update Charts
+        let time = new Date().toLocaleTimeString();
+        hrData.push(d.heart_rate);
+        spo2Data.push(d.spo2);
+        labels.push(time);
+        
+        if (hrData.length > maxDataPoints) {
+            hrData.shift();
+            spo2Data.shift();
+            labels.shift();
+        }
+        
+        hrChart.update('none');
+        spo2Chart.update('none');
 
-    labels.push(time);
-    hrData.push(d.heart_rate);
-    spo2Data.push(d.spo2);
-
-    if(labels.length > 20){
-        labels.shift();
-        hrData.shift();
-        spo2Data.shift();
-    }
-
-    hrChart.update();
-    spo2Chart.update();
-
-    /* 🔥 UPDATE MAP */
-    if(d.latitude && d.longitude && d.latitude != 0){
-        marker.setLatLng([d.latitude, d.longitude]);
-        map.setView([d.latitude, d.longitude], 16);
+        // Update Map
+        if (d.latitude && d.longitude && d.latitude !== 0) {
+            let latlng = [d.latitude, d.longitude];
+            marker.setLatLng(latlng);
+            if(firstFix) {
+                map.setView(latlng, 16);
+                firstFix = false;
+            }
+        }
+    } catch (e) {
+        console.error("Fetch error:", e);
     }
 }
 
+fetchData();
 setInterval(fetchData, 2000);
 
-/* 🔥 LOGOUT */
-function logout(){
-    window.location.href = "/logout";
-}
 </script>
-
 </body>
 </html>

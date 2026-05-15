@@ -1,80 +1,34 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>CardioSentinel Login</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
-
-<style>
-body {
-    margin:0;
-    font-family:Inter;
-    background:#0f172a;
-    color:white;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    height:100vh;
-}
-
-.card {
-    background:#1e293b;
-    padding:30px;
-    border-radius:15px;
-    width:320px;
-    text-align:center;
-}
-
-input {
-    width:100%;
-    padding:10px;
-    margin:10px 0;
-    border:none;
-    border-radius:8px;
-}
-
-button {
-    width:100%;
-    padding:10px;
-    background:#3b82f6;
-    color:white;
-    border:none;
-    border-radius:8px;
-    cursor:pointer;
-}
-
-.role {
-    display:flex;
-    gap:10px;
-    margin:10px 0;
-}
-
-.role button {
-    flex:1;
-    background:#334155;
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardioSentinel | Login Portal</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+<body class="login-body">
 
-<body>
-
-<div class="card">
-    <h2>🚀 CardioSentinel</h2>
+<div class="login-card glass-panel">
+    <h2 class="login-title"><span class="text-gradient">Cardio</span>Sentinel</h2>
+    <p class="login-subtitle">Intelligent Health Monitoring Core</p>
 
     {% if error %}
-    <p style="color:red;">{{ error }}</p>
+    <div class="error-msg">
+        ⚠️ {{ error }}
+    </div>
     {% endif %}
 
-    <form method="POST" action="/login">
-        <input name="username" placeholder="Username" required>
-        <input name="password" type="password" placeholder="Password" required>
+    <form class="login-form" method="POST" action="/login">
+        <input name="username" placeholder="Enter Authentication ID" required autocomplete="off">
+        <input name="password" type="password" placeholder="System Passcode" required>
 
-        <div class="role">
-            <button type="submit" name="role" value="patient">Patient</button>
-            <button type="submit" name="role" value="caretaker">Caretaker</button>
+        <div class="role-buttons">
+            <button type="submit" name="role" value="patient" class="role-btn patient">Patient Portal</button>
+            <button type="submit" name="role" value="caretaker" class="role-btn caretaker">Caretaker Override</button>
         </div>
     </form>
 
-    <p>Demo: admin / admin123</p>
+    <p class="demo-text">Authorized Access Only | CardioSentinel Beta</p>
 </div>
 
 </body>

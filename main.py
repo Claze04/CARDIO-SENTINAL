@@ -17,10 +17,10 @@ model = None
 
 try:
     model = joblib.load(MODEL_PATH)
-    print("✅ ML model loaded successfully")
-    print(f"📊 Model expects {model.n_features_in_} features")
+    print("[OK] ML model loaded successfully")
+    print(f"Model expects {model.n_features_in_} features")
 except Exception as e:
-    print("⚠️ Model not loaded:", e)
+    print("[WARN] Model not loaded:", e)
 
 # -------- DATABASE INIT --------
 def init_db():
@@ -63,7 +63,7 @@ def create_default_user():
             generate_password_hash("admin123")
         ))
         conn.commit()
-        print("✅ Default user: admin / admin123")
+        print("[OK] Default user: admin / admin123")
     except:
         pass
 
@@ -158,10 +158,10 @@ def receive_sensor_data():
         try:
             if model and heart_rate > 0 and spo2 > 0:
 
-                # 🔥 Estimate HRV (approximation)
+                # Estimate HRV (approximation)
                 hrv = max(20, min(100, 60000 / max(heart_rate, 1)))
 
-                # 🔥 Use G-force as motion energy
+                # Use G-force as motion energy
                 motion_energy = g_force
 
                 features = [[
@@ -173,8 +173,8 @@ def receive_sensor_data():
 
                 prediction = int(model.predict(features)[0])
 
-                print(f"🧠 Prediction: {prediction}")
-                print(f"📊 Features → HR:{heart_rate}, SpO2:{spo2}, HRV:{hrv:.1f}, Motion:{motion_energy}")
+                print(f"Prediction: {prediction}")
+                print(f"Features -> HR:{heart_rate}, SpO2:{spo2}, HRV:{hrv:.1f}, Motion:{motion_energy}")
 
         except Exception as e:
             print("ML Error:", e)
@@ -233,5 +233,5 @@ if __name__ == '__main__':
     init_db()
     create_default_user()
 
-    print("\n🔥 SERVER STARTED")
+    print("\nSERVER STARTED")
     app.run(host='0.0.0.0', port=5000)
